@@ -266,7 +266,7 @@ const main = (config) => {
     /订阅/,
     /客服/,
 
-    /\b(?:traffic|expire[ds]?|subscription|reset|official|website)\b/i
+    /\b(?:traffic|expire[ds]?|subscription|reset|official|website)(?=\s|$)/i
 
   ];
 
@@ -771,7 +771,7 @@ const main = (config) => {
       composition.total;
 
 
-    if (ratio < 0.5) {
+    if (ratio < 0.3) {
       return false;
     }
 
@@ -897,7 +897,7 @@ const main = (config) => {
 
       /🇭🇰/,
       /香港/,
-      /\bHK\b/i,
+      /\bHK(?![a-z])/i,
       /\bHK\d+/i,
       /\bHKG(?![a-z])/i,
       /Hong\s*Kong/i,
@@ -910,7 +910,7 @@ const main = (config) => {
       /🇹🇼/,
       /台湾/,
       /台灣/,
-      /\bTW\b/i,
+      /\bTW(?![a-z])/i,
       /\bTW\d+/i,
       /\bTPE(?![a-z])/i,
       /\bKHH(?![a-z])/i,
@@ -932,9 +932,9 @@ const main = (config) => {
 
       /🇯🇵/,
       /日本/,
-      /\bJP\b/i,
+      /\bJP(?![a-z])/i,
       /\bJP\d+/i,
-      /\bJPN\b/i,
+      /\bJPN(?![a-z])/i,
       /\bNRT(?![a-z])/i,
       /\bHND(?![a-z])/i,
       /\bKIX(?![a-z])/i,
@@ -965,10 +965,10 @@ const main = (config) => {
       /新加坡/,
       /狮城/,
       /獅城/,
-      /\bSG\b/i,
+      /\bSG(?![a-z])/i,
       /\bSG\d+/i,
-      /\bSGP\b/i,
-      /\bSIN\b/i,
+      /\bSGP(?![a-z])/i,
+      /\bSIN(?![a-z])/i,
       /\bXSP(?![a-z])/i,
       /Singapore/i,
 
@@ -982,9 +982,9 @@ const main = (config) => {
       /韓國/,
       /首尔/,
       /首爾/,
-      /\bKR\b/i,
+      /\bKR(?![a-z])/i,
       /\bKR\d+/i,
-      /\bKOR\b/i,
+      /\bKOR(?![a-z])/i,
       /\bICN(?![a-z])/i,
       /\bGMP(?![a-z])/i,
       /\bPUS(?![a-z])/i,
@@ -1004,7 +1004,7 @@ const main = (config) => {
       /美東/,
       /美中/,
       /美服/,
-      /\bUS\b/i,
+      /\bUS(?![a-z])/i,
       /\bUS\d+/i,
       /\bUSA\d*\b/i,
       /\bLAX(?![a-z])/i,
@@ -1070,9 +1070,9 @@ const main = (config) => {
       /🇬🇧/,
       /英国/,
       /英國/,
-      /\bUK\b/i,
+      /\bUK(?![a-z])/i,
       /\bUK\d+/i,
-      /\bGB\b/i,
+      /\bGB(?![a-z])/i,
       /\bGB\d+/i,
       /United\s*Kingdom/i,
       /England/i,
@@ -1324,7 +1324,10 @@ const main = (config) => {
         });
 
 
-      if (copied.proxies.length === 0) {
+      if (
+        copied.proxies.length === 0 &&
+        !(Array.isArray(copied.use) && copied.use.length > 0)
+      ) {
         return;
       }
 
@@ -1611,9 +1614,15 @@ const main = (config) => {
   // Drop dangling references: a preserved airport group may point at an
   // original group that was not preserved. Keep only real nodes,
   // built-in targets and groups that exist in the final config.
-  // Run twice: dropping a group that became empty may orphan
-  // references to it from other groups.
-  for (let round = 0; round < 2; round++) {
+  // Loop until stable: dropping a group that became empty may orphan
+  // references to it from other groups, and a 3-level chain needs
+  // 3 rounds to fully unwind.
+  // A group fed by proxy-providers ("use") is never dropped for
+  // having an empty "proxies" list: its nodes come from the provider.
+  let danglingChanged = true;
+  while (danglingChanged) {
+
+    danglingChanged = false;
 
     const liveGroupNames = new Set(
       config["proxy-groups"]
@@ -1627,6 +1636,8 @@ const main = (config) => {
         return;
       }
 
+      const proxiesBefore = group.proxies.length;
+
       group.proxies = group.proxies.filter((item) => {
 
         return (
@@ -1637,17 +1648,28 @@ const main = (config) => {
 
       });
 
+      if (group.proxies.length !== proxiesBefore) {
+        danglingChanged = true;
+      }
+
     });
+
+    const groupsBefore = config["proxy-groups"].length;
 
     config["proxy-groups"] = config["proxy-groups"].filter((group) => {
 
       return (
         !group ||
         !Array.isArray(group.proxies) ||
-        group.proxies.length > 0
+        group.proxies.length > 0 ||
+        (Array.isArray(group.use) && group.use.length > 0)
       );
 
     });
+
+    if (config["proxy-groups"].length !== groupsBefore) {
+      danglingChanged = true;
+    }
 
   }
 
@@ -1658,7 +1680,6 @@ const main = (config) => {
   // Rule Provider order:
   //
   // Ads
-  // China (GEOSITE,cn)
   // SteamDownload
   // Steam
   // Software
@@ -1709,13 +1730,6 @@ const main = (config) => {
     // --------------------------------------------------------------
 
     "RULE-SET,Ads,REJECT",
-
-
-    // --------------------------------------------------------------
-    // China (domains go DIRECT before service rules)
-    // --------------------------------------------------------------
-
-    "GEOSITE,cn,国内直连",
 
 
     // --------------------------------------------------------------
@@ -1838,6 +1852,8 @@ const main = (config) => {
     // --------------------------------------------------------------
     // China
     // --------------------------------------------------------------
+
+    "GEOSITE,cn,国内直连",
 
     "GEOIP,cn,国内直连,no-resolve",
 
