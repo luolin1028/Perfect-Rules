@@ -67,15 +67,17 @@ const main = (config) => {
 
     "enable": true,
 
-    "listen": "0.0.0.0:53",
+    "listen": "127.0.0.1:53",
 
     "prefer-h3": false,
+
+    "respect-rules": true,
 
     "ipv6": false,
 
     "enhanced-mode": "fake-ip",
 
-    "fake-ip-range": "172.19.0.1/16",
+    "fake-ip-range": "198.18.0.1/16",
 
     "fake-ip-filter": [
       "+.lan",
@@ -123,11 +125,6 @@ const main = (config) => {
         "https://doh.pub/dns-query"
       ],
 
-      "geosite:private": [
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query"
-      ],
-
       "geosite:geolocation-!cn": [
         "https://cloudflare-dns.com/dns-query",
         "https://dns.google/dns-query"
@@ -166,7 +163,7 @@ const main = (config) => {
 
     "auto-route": true,
 
-    "auto-detect-interface": false,
+    "auto-detect-interface": true,
 
     "strict-route": true,
 
@@ -202,7 +199,8 @@ const main = (config) => {
       "HTTP": {
         "ports": [
           80,
-          "8080-8880"
+          8080,
+          8880
         ]
       },
 
@@ -244,7 +242,7 @@ const main = (config) => {
 
     "port": 123,
 
-    "interval": 30
+    "interval": 1800
 
   };
 
@@ -295,7 +293,7 @@ const main = (config) => {
 
   const proxyNames = [];
 
-  const junkProxyNames = {};
+  const junkProxyNames = new Set();
 
   originalProxies.forEach((proxy) => {
 
@@ -305,13 +303,29 @@ const main = (config) => {
 
     if (isJunkNode(proxy.name)) {
 
-      junkProxyNames[proxy.name] = true;
+      junkProxyNames.add(proxy.name);
 
       return;
 
     }
 
     proxyNames.push(proxy.name);
+
+  });
+
+
+  const proxyNameSet = new Set(proxyNames);
+
+
+  // Drop fake entries from the proxy list itself,
+  // not just from groups, so they never appear in the final config.
+  config["proxies"] = originalProxies.filter((proxy) => {
+
+    return (
+      proxy &&
+      proxy.name &&
+      !junkProxyNames.has(proxy.name)
+    );
 
   });
 
@@ -325,12 +339,19 @@ const main = (config) => {
     : [];
 
 
+  const originalGroupNames = new Set(
+    originalGroups
+      .filter((g) => g && g.name)
+      .map((g) => g.name)
+  );
+
+
   // ================================================================
   // 9. Perfect-Rules icon CDN
   // ================================================================
 
   const iconBaseURL =
-    "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/icons/";
+    "https://cdn.jsdelivr.net/gh/luolin1028/Perfect-Rules@main/Clash/icons/";
 
 
   const groupIcons = {
@@ -661,7 +682,7 @@ const main = (config) => {
 
       // Actual proxy node
 
-      if (proxyNames.indexOf(item) !== -1) {
+      if (proxyNameSet.has(item)) {
 
         result.actualNodes++;
 
@@ -683,16 +704,7 @@ const main = (config) => {
 
       // Another proxy group
 
-      const referencedGroup = originalGroups.some((g) => {
-
-        return (
-
-          g &&
-          g.name === item
-
-        );
-
-      });
+      const referencedGroup = originalGroupNames.has(item);
 
 
       if (referencedGroup) {
@@ -760,7 +772,7 @@ const main = (config) => {
       composition.total;
 
 
-    if (ratio < 0.3) {
+    if (ratio < 0.5) {
       return false;
     }
 
@@ -788,7 +800,7 @@ const main = (config) => {
   // ================================================================
 
   const ruleBaseURL =
-    "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/";
+    "https://cdn.jsdelivr.net/gh/luolin1028/Perfect-Rules@main/Clash/rules/";
 
 
   // ================================================================
@@ -886,7 +898,6 @@ const main = (config) => {
 
       /🇭🇰/,
       /香港/,
-      /港/,
       /\bHK\b/i,
       /\bHK\d+/i,
       /HKG/i,
@@ -900,7 +911,6 @@ const main = (config) => {
       /🇹🇼/,
       /台湾/,
       /台灣/,
-      /台/,
       /\bTW\b/i,
       /\bTW\d+/i,
       /TPE/i,
@@ -1310,7 +1320,7 @@ const main = (config) => {
       copied.proxies =
         copied.proxies.filter((item) => {
 
-          return !junkProxyNames[item];
+          return !junkProxyNames.has(item);
 
         });
 
@@ -1570,6 +1580,8 @@ const main = (config) => {
   // ================================================================
   // 27. Final proxy-group architecture
   //
+  //   One-click Proxy
+  //          ↓
   //   Airport basic groups
   //          ↓
   //   Perfect-Rules service groups
@@ -1577,14 +1589,14 @@ const main = (config) => {
   //   Perfect-Rules region groups
   //          ↓
   //   Domestic Direct
-  //          ↓
-  //   One-click Proxy
   //
   // ================================================================
 
   config["proxy-groups"] =
 
-    finalPreservedGroups
+    [mainSelector]
+
+      .concat(finalPreservedGroups)
 
       .concat(businessGroups)
 
@@ -1592,11 +1604,53 @@ const main = (config) => {
 
       .concat([
 
-        domesticDirectGroup,
-
-        mainSelector
+        domesticDirectGroup
 
       ]);
+
+
+  // Drop dangling references: a preserved airport group may point at an
+  // original group that was not preserved. Keep only real nodes,
+  // built-in targets and groups that exist in the final config.
+  // Run twice: dropping a group that became empty may orphan
+  // references to it from other groups.
+  for (let round = 0; round < 2; round++) {
+
+    const liveGroupNames = new Set(
+      config["proxy-groups"]
+        .filter((group) => group && group.name)
+        .map((group) => group.name)
+    );
+
+    config["proxy-groups"].forEach((group) => {
+
+      if (!group || !Array.isArray(group.proxies)) {
+        return;
+      }
+
+      group.proxies = group.proxies.filter((item) => {
+
+        return (
+          proxyNameSet.has(item) ||
+          builtinTargets[item] ||
+          liveGroupNames.has(item)
+        );
+
+      });
+
+    });
+
+    config["proxy-groups"] = config["proxy-groups"].filter((group) => {
+
+      return (
+        !group ||
+        !Array.isArray(group.proxies) ||
+        group.proxies.length > 0
+      );
+
+    });
+
+  }
 
 
   // ================================================================
@@ -1605,6 +1659,9 @@ const main = (config) => {
   // Rule Provider order:
   //
   // Ads
+  // China (GEOSITE,cn)
+  // SteamDownload
+  // Steam
   // Software
   // NetworkTest
   // AI
@@ -1615,8 +1672,6 @@ const main = (config) => {
   // Disney
   // Spotify
   // Crypto
-  // SteamDownload
-  // Steam
   // Telegram
   // TikTok
   // Apple
@@ -1655,6 +1710,23 @@ const main = (config) => {
     // --------------------------------------------------------------
 
     "RULE-SET,Ads,REJECT",
+
+
+    // --------------------------------------------------------------
+    // China (domains go DIRECT before service rules)
+    // --------------------------------------------------------------
+
+    "GEOSITE,cn,国内直连",
+
+
+    // --------------------------------------------------------------
+    // Steam
+    // --------------------------------------------------------------
+
+    // Download CDN traffic stays DIRECT to avoid wasting proxy traffic.
+    "RULE-SET,SteamDownload,DIRECT",
+
+    "RULE-SET,Steam,Steam",
 
 
     // --------------------------------------------------------------
@@ -1728,16 +1800,6 @@ const main = (config) => {
 
 
     // --------------------------------------------------------------
-    // Steam
-    // --------------------------------------------------------------
-
-    // Download CDN traffic stays DIRECT to avoid wasting proxy traffic.
-    "RULE-SET,SteamDownload,DIRECT",
-
-    "RULE-SET,Steam,Steam",
-
-
-    // --------------------------------------------------------------
     // Telegram
     // --------------------------------------------------------------
 
@@ -1778,14 +1840,16 @@ const main = (config) => {
     // China
     // --------------------------------------------------------------
 
-    "GEOSITE,cn,国内直连",
-
     "GEOIP,cn,国内直连,no-resolve",
 
 
     // --------------------------------------------------------------
     // Final
     // --------------------------------------------------------------
+
+    // NTP must not go through the proxy, otherwise time sync fails
+    // when the proxy is down.
+    "DST-PORT,123,DIRECT",
 
     "MATCH,一键代理"
 
