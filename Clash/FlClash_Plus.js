@@ -345,6 +345,72 @@ const main = (config) => {
   );
 
 
+  const configuredProviderNames = new Set(
+    config["proxy-providers"] &&
+    typeof config["proxy-providers"] === "object" &&
+    !Array.isArray(config["proxy-providers"])
+      ? Object.keys(config["proxy-providers"])
+      : []
+  );
+
+
+  // Validate provider names used by a group.
+  // null  = no "use"
+  // true  = at least one real provider remains (invalid entries removed)
+  // false = "use" exists but no real provider -> do not keep this group
+  function normalizeProviderUse(group) {
+
+    if (!group || !Object.prototype.hasOwnProperty.call(group, "use")) {
+      return null;
+    }
+
+    if (!Array.isArray(group.use)) {
+      return false;
+    }
+
+
+    const seen = new Set();
+
+    const validUse = [];
+
+    group.use.forEach((name) => {
+
+      if (
+        typeof name === "string" &&
+        configuredProviderNames.has(name) &&
+        !seen.has(name)
+      ) {
+
+        seen.add(name);
+
+        validUse.push(name);
+
+      }
+
+    });
+
+
+    if (validUse.length > 0) {
+
+      group.use = validUse;
+
+      return true;
+
+    }
+
+
+    return false;
+
+  }
+
+
+  function isIncludeAllGroup(group) {
+
+    return !!group && group["include-all"] === true;
+
+  }
+
+
   // ================================================================
   // 9. Perfect-Rules icon CDN
   // ================================================================
@@ -486,7 +552,7 @@ const main = (config) => {
   // 11. Built-in targets
   // ================================================================
 
-  const builtinTargets = {
+  const builtinTargets = Object.assign(Object.create(null), {
 
     "DIRECT": true,
 
@@ -500,7 +566,7 @@ const main = (config) => {
 
     "GLOBAL": true
 
-  };
+  });
 
 
   // ================================================================
@@ -1085,6 +1151,13 @@ const main = (config) => {
       /曼彻斯特/,
       /曼徹斯特/,
 
+    ],
+
+    "其他地区": [
+
+      /其他地区/,
+      /其它地区/,
+
     ]
 
   };
@@ -1312,6 +1385,24 @@ const main = (config) => {
     delete copied["hidden"];
 
 
+    const providerUseState =
+      normalizeProviderUse(copied);
+
+
+    // A group whose "use" points at no existing provider must not be kept.
+    if (providerUseState === false) {
+      return;
+    }
+
+
+    const hasProviderUse =
+      providerUseState === true;
+
+
+    const hasIncludeAll =
+      isIncludeAllGroup(copied);
+
+
     // Never keep fake "剩余流量 / 套餐到期" entries in a group.
 
     if (Array.isArray(copied.proxies)) {
@@ -1326,7 +1417,9 @@ const main = (config) => {
 
       if (
         copied.proxies.length === 0 &&
-        !(Array.isArray(copied.use) && copied.use.length > 0)
+        !hasProviderUse &&
+        !hasIncludeAll &&
+        !isAutoSelectGroup(copied.name)
       ) {
         return;
       }
@@ -1344,34 +1437,41 @@ const main = (config) => {
 
         // Global auto-select: test every real node.
 
-        copied.type = "url-test";
+        if (!hasIncludeAll) {
 
-        copied.proxies =
-          proxyNames.slice();
+          copied.type = "url-test";
 
-        copied.url =
-          "https://www.gstatic.com/generate_204";
+          copied.proxies =
+            proxyNames.slice();
 
-        copied.interval = 300;
+          copied.url =
+            "https://www.gstatic.com/generate_204";
 
-        copied.timeout = 5000;
+          copied.interval = 300;
 
-        copied.tolerance = 50;
+          copied.timeout = 5000;
 
-        copied.lazy = true;
+          copied.tolerance = 50;
 
-        copied["max-failed-times"] = 3;
+          copied.lazy = true;
 
-        copied["expected-status"] = 204;
+          copied["max-failed-times"] = 3;
+
+          copied["expected-status"] = 204;
 
 
-        delete copied["disable-udp"];
+          delete copied["disable-udp"];
 
-        delete copied["strategy"];
+          delete copied["strategy"];
+
+        }
 
       } else if (
-        copied.type === "url-test" ||
-        copied.type === "load-balance"
+        !hasIncludeAll &&
+        (
+          copied.type === "url-test" ||
+          copied.type === "load-balance"
+        )
       ) {
 
         // Region-scoped auto-select: rebuild inside its own region.
@@ -1617,8 +1717,9 @@ const main = (config) => {
   // Loop until stable: dropping a group that became empty may orphan
   // references to it from other groups, and a 3-level chain needs
   // 3 rounds to fully unwind.
-  // A group fed by proxy-providers ("use") is never dropped for
-  // having an empty "proxies" list: its nodes come from the provider.
+  // A group fed by an existing proxy-provider ("use") or include-all is
+  // never dropped for having an empty "proxies" list: its nodes come
+  // from the provider or from every available proxy.
   let danglingChanged = true;
   while (danglingChanged) {
 
@@ -1632,7 +1733,15 @@ const main = (config) => {
 
     config["proxy-groups"].forEach((group) => {
 
-      if (!group || !Array.isArray(group.proxies)) {
+      if (!group) {
+        return;
+      }
+
+
+      normalizeProviderUse(group);
+
+
+      if (!Array.isArray(group.proxies)) {
         return;
       }
 
@@ -1658,11 +1767,25 @@ const main = (config) => {
 
     config["proxy-groups"] = config["proxy-groups"].filter((group) => {
 
+      if (!group) {
+        return true;
+      }
+
+
+      const providerUseState =
+        normalizeProviderUse(group);
+
+
+      if (providerUseState === false) {
+        return false;
+      }
+
+
       return (
-        !group ||
         !Array.isArray(group.proxies) ||
         group.proxies.length > 0 ||
-        (Array.isArray(group.use) && group.use.length > 0)
+        providerUseState === true ||
+        isIncludeAllGroup(group)
       );
 
     });
