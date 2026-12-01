@@ -1,12 +1,16 @@
 payload:
   # Discord
   - PROCESS-NAME-WILDCARD,*Discord*
+  - PROCESS-NAME-WILDCARD,*discord*
 
   # Steam
   - PROCESS-NAME-WILDCARD,*Steam*
+  - PROCESS-NAME-WILDCARD,*steam*
 
   # Epic Games
   - PROCESS-NAME-WILDCARD,*EpicGames*
+  - PROCESS-NAME-WILDCARD,*epicgames*
 
   # WhatsApp
   - PROCESS-NAME-WILDCARD,*WhatsApp*
+  - PROCESS-NAME-WILDCARD,*whatsapp*
