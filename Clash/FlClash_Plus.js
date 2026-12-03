@@ -173,6 +173,13 @@ const main = (config) => {
       "172.19.0.1/30"
     ],
 
+    // Hoody 节点入口 IP 直连后落在 fake-ip 段里 (198.18.112.90/92 在
+    // fake-ip-range 198.18.0.1/16 内), TUN 会把去往入口的 TCP 吸走导致
+    // dial i/o timeout; 把该段排除出 TUN, 让手机直接走物理网卡连入口。
+    "route-exclude-address": [
+      "198.18.112.0/24"
+    ],
+
     "auto-redirect": false,
 
     "disable-icmp-forwarding": true
