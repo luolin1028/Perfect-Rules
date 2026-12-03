@@ -77,7 +77,7 @@ const main = (config) => {
 
     "enhanced-mode": "fake-ip",
 
-    "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-range": "198.19.0.1/16",
 
     "fake-ip-filter": [
       "+.lan",
@@ -173,9 +173,10 @@ const main = (config) => {
       "172.19.0.1/30"
     ],
 
-    // Hoody 节点入口 IP 直连后落在 fake-ip 段里 (198.18.112.90/92 在
-    // fake-ip-range 198.18.0.1/16 内), TUN 会把去往入口的 TCP 吸走导致
-    // dial i/o timeout; 把该段排除出 TUN, 让手机直接走物理网卡连入口。
+    // Hoody 节点入口 IP (198.18.112.90/92) 曾落在 fake-ip 段里
+    // (198.18.0.1/16), TUN 会把去往入口的 TCP 吸走导致 dial i/o
+    // timeout; fake-ip-range 已改到 198.19.0.1/16, 这里再把该段排除出
+    // TUN 作双保险, 让手机直接走物理网卡连入口。
     "route-exclude-address": [
       "198.18.112.0/24"
     ],
