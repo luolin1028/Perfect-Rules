@@ -249,7 +249,8 @@ const main = (config) => {
 
     "port": 123,
 
-    "interval": 1800
+    // NOTE: interval unit is minutes, not seconds (30 = every 30 min).
+    "interval": 30
 
   };
 
@@ -808,17 +809,17 @@ const main = (config) => {
     const name = String(group.name);
 
 
-    // Explicit all-node name
-
-    if (isAllNodeName(name)) {
-      return true;
-    }
-
-
     // Business groups are never treated as all-node groups
 
     if (isBusinessGroupName(name)) {
       return false;
+    }
+
+
+    // Explicit all-node name
+
+    if (isAllNodeName(name)) {
+      return true;
     }
 
 
@@ -965,15 +966,18 @@ const main = (config) => {
   // 19. Region detection
   // ================================================================
 
+  // Region abbreviations use (?:\b|_) instead of plain \b: in JS
+  // regex _ counts as a word character, so \b never matches before
+  // a code that follows an underscore (e.g. VIP_HK_01).
   const regionPatterns = {
 
     "香港": [
 
       /🇭🇰/,
       /香港/,
-      /\bHK(?![a-z])/i,
-      /\bHK\d+/i,
-      /\bHKG(?![a-z])/i,
+      /(?:\b|_)HK(?![a-z])/i,
+      /(?:\b|_)HK\d+/i,
+      /(?:\b|_)HKG(?![a-z])/i,
       /Hong\s*Kong/i,
 
     ],
@@ -984,11 +988,11 @@ const main = (config) => {
       /🇹🇼/,
       /台湾/,
       /台灣/,
-      /\bTW(?![a-z])/i,
-      /\bTW\d+/i,
-      /\bTPE(?![a-z])/i,
-      /\bKHH(?![a-z])/i,
-      /\bTSA(?![a-z])/i,
+      /(?:\b|_)TW(?![a-z])/i,
+      /(?:\b|_)TW\d+/i,
+      /(?:\b|_)TPE(?![a-z])/i,
+      /(?:\b|_)KHH(?![a-z])/i,
+      /(?:\b|_)TSA(?![a-z])/i,
       /Taiwan/i,
       /Taipei/i,
       /台北/,
@@ -1006,16 +1010,16 @@ const main = (config) => {
 
       /🇯🇵/,
       /日本/,
-      /\bJP(?![a-z])/i,
-      /\bJP\d+/i,
-      /\bJPN(?![a-z])/i,
-      /\bNRT(?![a-z])/i,
-      /\bHND(?![a-z])/i,
-      /\bKIX(?![a-z])/i,
-      /\bCTS(?![a-z])/i,
-      /\bFUK(?![a-z])/i,
-      /\bNGO(?![a-z])/i,
-      /\bOKA(?![a-z])/i,
+      /(?:\b|_)JP(?![a-z])/i,
+      /(?:\b|_)JP\d+/i,
+      /(?:\b|_)JPN(?![a-z])/i,
+      /(?:\b|_)NRT(?![a-z])/i,
+      /(?:\b|_)HND(?![a-z])/i,
+      /(?:\b|_)KIX(?![a-z])/i,
+      /(?:\b|_)CTS(?![a-z])/i,
+      /(?:\b|_)FUK(?![a-z])/i,
+      /(?:\b|_)NGO(?![a-z])/i,
+      /(?:\b|_)OKA(?![a-z])/i,
       /Japan/i,
       /Tokyo/i,
       /Osaka/i,
@@ -1039,11 +1043,11 @@ const main = (config) => {
       /新加坡/,
       /狮城/,
       /獅城/,
-      /\bSG(?![a-z])/i,
-      /\bSG\d+/i,
-      /\bSGP(?![a-z])/i,
-      /\bSIN(?![a-z])/i,
-      /\bXSP(?![a-z])/i,
+      /(?:\b|_)SG(?![a-z])/i,
+      /(?:\b|_)SG\d+/i,
+      /(?:\b|_)SGP(?![a-z])/i,
+      /(?:\b|_)SIN(?![a-z])/i,
+      /(?:\b|_)XSP(?![a-z])/i,
       /Singapore/i,
 
     ],
@@ -1056,12 +1060,12 @@ const main = (config) => {
       /韓國/,
       /首尔/,
       /首爾/,
-      /\bKR(?![a-z])/i,
-      /\bKR\d+/i,
-      /\bKOR(?![a-z])/i,
-      /\bICN(?![a-z])/i,
-      /\bGMP(?![a-z])/i,
-      /\bPUS(?![a-z])/i,
+      /(?:\b|_)KR(?![a-z])/i,
+      /(?:\b|_)KR\d+/i,
+      /(?:\b|_)KOR(?![a-z])/i,
+      /(?:\b|_)ICN(?![a-z])/i,
+      /(?:\b|_)GMP(?![a-z])/i,
+      /(?:\b|_)PUS(?![a-z])/i,
       /Korea/i,
       /Seoul/i,
 
@@ -1078,18 +1082,18 @@ const main = (config) => {
       /美東/,
       /美中/,
       /美服/,
-      /\bUS(?![a-z])/i,
-      /\bUS\d+/i,
-      /\bUSA\d*\b/i,
-      /\bLAX(?![a-z])/i,
-      /\bSFO(?![a-z])/i,
-      /\bSJC(?![a-z])/i,
-      /\bJFK(?![a-z])/i,
-      /\bSEA(?![a-z])/i,
-      /\bORD(?![a-z])/i,
-      /\bDFW(?![a-z])/i,
-      /\bIAD(?![a-z])/i,
-      /\bEWR(?![a-z])/i,
+      /(?:\b|_)US(?![a-z])/i,
+      /(?:\b|_)US\d+/i,
+      /(?:\b|_)USA\d*\b/i,
+      /(?:\b|_)LAX(?![a-z])/i,
+      /(?:\b|_)SFO(?![a-z])/i,
+      /(?:\b|_)SJC(?![a-z])/i,
+      /(?:\b|_)JFK(?![a-z])/i,
+      /(?:\b|_)SEA(?![a-z])/i,
+      /(?:\b|_)ORD(?![a-z])/i,
+      /(?:\b|_)DFW(?![a-z])/i,
+      /(?:\b|_)IAD(?![a-z])/i,
+      /(?:\b|_)EWR(?![a-z])/i,
       /United\s*States/i,
       /America/i,
       /Los\s*Angeles/i,
@@ -1122,9 +1126,9 @@ const main = (config) => {
       /加拿大/,
       /枫叶/,
       /楓葉/,
-      /\bYYZ(?![a-z])/i,
-      /\bYVR(?![a-z])/i,
-      /\bYUL(?![a-z])/i,
+      /(?:\b|_)YYZ(?![a-z])/i,
+      /(?:\b|_)YVR(?![a-z])/i,
+      /(?:\b|_)YUL(?![a-z])/i,
       /Canada/i,
       /Toronto/i,
       /Vancouver/i,
@@ -1144,16 +1148,16 @@ const main = (config) => {
       /🇬🇧/,
       /英国/,
       /英國/,
-      /\bUK(?![a-z])/i,
-      /\bUK\d+/i,
-      /\bGB(?![a-z])/i,
-      /\bGB\d+/i,
+      /(?:\b|_)UK(?![a-z])/i,
+      /(?:\b|_)UK\d+/i,
+      /(?:\b|_)GB(?![a-z])/i,
+      /(?:\b|_)GB\d+/i,
       /United\s*Kingdom/i,
       /England/i,
       /London/i,
       /Manchester/i,
-      /\bLHR(?![a-z])/i,
-      /\bLGW(?![a-z])/i,
+      /(?:\b|_)LHR(?![a-z])/i,
+      /(?:\b|_)LGW(?![a-z])/i,
       /伦敦/,
       /倫敦/,
       /曼彻斯特/,
@@ -1855,6 +1859,12 @@ const main = (config) => {
 
     "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
 
+    // NTP must not go through the proxy, otherwise time sync fails
+    // when the proxy is down. Keep it before the service RULE-SETs:
+    // time.apple.com is in GEOSITE,apple, so a late DST-PORT rule
+    // would never fire for it.
+    "DST-PORT,123,DIRECT",
+
 
     // --------------------------------------------------------------
     // Ads / Tracking
@@ -1992,10 +2002,6 @@ const main = (config) => {
     // --------------------------------------------------------------
     // Final
     // --------------------------------------------------------------
-
-    // NTP must not go through the proxy, otherwise time sync fails
-    // when the proxy is down.
-    "DST-PORT,123,DIRECT",
 
     "MATCH,一键代理"
 
