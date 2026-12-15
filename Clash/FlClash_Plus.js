@@ -460,6 +460,8 @@ const main = (config) => {
 
     "TikTok": "TikTok.png",
 
+    "X": "Other.png",
+
     "Apple": "Apple.png",
 
     "Microsoft": "Microsoft.png",
@@ -531,6 +533,8 @@ const main = (config) => {
     "Telegram": true,
 
     "TikTok": true,
+
+    "X": true,
 
     "Apple": true,
 
@@ -1680,6 +1684,20 @@ const main = (config) => {
 
     createBusinessGroup("TikTok"),
 
+    // X main site, image and video CDNs must all take the same exit;
+    // prefer US / JP / SG, matching the nodes actually in use.
+    createBusinessGroup("X", [
+      "美国",
+      "日本",
+      "新加坡",
+      "台湾",
+      "韩国",
+      "加拿大",
+      "英国",
+      "香港",
+      "其他地区"
+    ]),
+
     createBusinessGroup("Apple"),
 
     createBusinessGroup("Microsoft"),
@@ -1965,6 +1983,25 @@ const main = (config) => {
     // --------------------------------------------------------------
 
     "RULE-SET,TikTok,TikTok",
+
+
+    // --------------------------------------------------------------
+    // X (Twitter)
+    // --------------------------------------------------------------
+
+    // Inline on purpose: one file to push, no new rule-provider
+    // file waiting on CDN cache. Covers the main site plus the
+    // image/video CDN (twimg) and short links (t.co), which is
+    // where rule mode used to split X across exits.
+    "DOMAIN-SUFFIX,x.com,X",
+
+    "DOMAIN-SUFFIX,twitter.com,X",
+
+    "DOMAIN-SUFFIX,twimg.com,X",
+
+    "DOMAIN-SUFFIX,t.co,X",
+
+    "DOMAIN-SUFFIX,twitter.co,X",
 
 
     // --------------------------------------------------------------
