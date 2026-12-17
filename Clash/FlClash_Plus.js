@@ -1883,6 +1883,12 @@ const main = (config) => {
     // would never fire for it.
     "DST-PORT,123,DIRECT",
 
+    // Melon Ticket bans proxy IPs: keep it and its payment on DIRECT
+    "DOMAIN-SUFFIX,melon.com,DIRECT",
+    "DOMAIN-SUFFIX,melon.co.kr,DIRECT",
+    "DOMAIN-SUFFIX,kakaoent.com,DIRECT",
+    "DOMAIN-SUFFIX,inicis.com,DIRECT",
+
 
     // --------------------------------------------------------------
     // Ads / Tracking
