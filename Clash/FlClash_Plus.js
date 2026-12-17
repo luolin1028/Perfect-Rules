@@ -105,7 +105,13 @@ const main = (config) => {
       "+.msftncsi.com",
 
       "stun.*.*",
-      "stun.*.*.*"
+      "stun.*.*.*",
+
+      // Melon Ticket must resolve real IPs and go DIRECT (proxy IPs 403)
+      "+.melon.com",
+      "+.melon.co.kr",
+      "+.kakaoent.com",
+      "+.inicis.com"
     ],
 
     "default-nameserver": [
@@ -1897,11 +1903,11 @@ const main = (config) => {
     // would never fire for it.
     "DST-PORT,123,DIRECT",
 
-    // Melon Ticket: route via Melon group (JP/KR first), not the main exit
-    "DOMAIN-SUFFIX,melon.com,Melon",
-    "DOMAIN-SUFFIX,melon.co.kr,Melon",
-    "DOMAIN-SUFFIX,kakaoent.com,Melon",
-    "DOMAIN-SUFFIX,inicis.com,Melon",
+    // Melon Ticket bans proxy IPs: DIRECT only, fake-ip filtered above
+    "DOMAIN-SUFFIX,melon.com,DIRECT",
+    "DOMAIN-SUFFIX,melon.co.kr,DIRECT",
+    "DOMAIN-SUFFIX,kakaoent.com,DIRECT",
+    "DOMAIN-SUFFIX,inicis.com,DIRECT",
 
 
     // --------------------------------------------------------------
