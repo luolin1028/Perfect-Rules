@@ -67,7 +67,7 @@ const main = (config) => {
 
     "enable": true,
 
-    "listen": "127.0.0.1:53",
+    "listen": "127.0.0.1:1053",
 
     "prefer-h3": false,
 
