@@ -1704,7 +1704,21 @@ const main = (config) => {
 
     createBusinessGroup("软件分流"),
 
-    createBusinessGroup("网络检测")
+    createBusinessGroup("网络检测"),
+
+    // Melon Ticket blocks datacenter and CN exits; prefer JP/KR/TW/SG
+    // residential-ish nodes, DIRECT stays as last fallback in the group.
+    createBusinessGroup("Melon", [
+      "日本",
+      "韩国",
+      "台湾",
+      "新加坡",
+      "美国",
+      "香港",
+      "加拿大",
+      "英国",
+      "其他地区"
+    ])
 
   ];
 
@@ -1883,11 +1897,11 @@ const main = (config) => {
     // would never fire for it.
     "DST-PORT,123,DIRECT",
 
-    // Melon Ticket bans proxy IPs: keep it and its payment on DIRECT
-    "DOMAIN-SUFFIX,melon.com,DIRECT",
-    "DOMAIN-SUFFIX,melon.co.kr,DIRECT",
-    "DOMAIN-SUFFIX,kakaoent.com,DIRECT",
-    "DOMAIN-SUFFIX,inicis.com,DIRECT",
+    // Melon Ticket: route via Melon group (JP/KR first), not the main exit
+    "DOMAIN-SUFFIX,melon.com,Melon",
+    "DOMAIN-SUFFIX,melon.co.kr,Melon",
+    "DOMAIN-SUFFIX,kakaoent.com,Melon",
+    "DOMAIN-SUFFIX,inicis.com,Melon",
 
 
     // --------------------------------------------------------------
