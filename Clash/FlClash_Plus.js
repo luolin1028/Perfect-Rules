@@ -1932,6 +1932,14 @@ const main = (config) => {
     // AI
     // --------------------------------------------------------------
 
+    // Muse app must stay on proxy even when Melon goes DIRECT
+    "DOMAIN-SUFFIX,muse.ai,AI",
+    "DOMAIN-SUFFIX,meta.ai,AI",
+    "DOMAIN-SUFFIX,facebook.com,AI",
+    "DOMAIN-SUFFIX,instagram.com,AI",
+    "DOMAIN-SUFFIX,fbcdn.net,AI",
+    "DOMAIN-SUFFIX,meta.com,AI",
+
     "RULE-SET,AI,AI",
 
 
