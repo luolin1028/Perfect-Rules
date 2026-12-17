@@ -1710,21 +1710,8 @@ const main = (config) => {
 
     createBusinessGroup("软件分流"),
 
-    createBusinessGroup("网络检测"),
+    createBusinessGroup("网络检测")
 
-    // Melon Ticket blocks datacenter and CN exits; prefer JP/KR/TW/SG
-    // residential-ish nodes, DIRECT stays as last fallback in the group.
-    createBusinessGroup("Melon", [
-      "日本",
-      "韩国",
-      "台湾",
-      "新加坡",
-      "美国",
-      "香港",
-      "加拿大",
-      "英国",
-      "其他地区"
-    ])
 
   ];
 
